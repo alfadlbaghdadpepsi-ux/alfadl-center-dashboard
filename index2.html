@@ -1,0 +1,1042 @@
+bash
+
+cat > /home/claude/sales_dashboard_live.html << 'HTMLEOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sales Performance Dashboard — Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.35.2/plotly.min.js"></script>
+<style>
+:root {
+  --bg:        #0B1120;
+  --surface:   #131C2E;
+  --surface2:  #1A2540;
+  --border:    rgba(255,255,255,0.07);
+  --accent:    #3B82F6;
+  --accent2:   #06D6A0;
+  --amber:     #F59E0B;
+  --danger:    #EF4444;
+  --text:      #F0F4FF;
+  --muted:     #6B7A99;
+  --sidebar-w: 220px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Poppins', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+}
+
+/* ── Sidebar ──────────────────────────────── */
+.sidebar {
+  width: var(--sidebar-w);
+  min-height: 100vh;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0;
+  z-index: 100;
+}
+.sidebar-logo {
+  padding: 28px 20px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.logo-mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-icon {
+  width: 34px; height: 34px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 800;
+  color: #fff;
+  flex-shrink: 0;
+}
+.logo-text { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.2; }
+.logo-sub  { font-size: 10px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+
+.nav { padding: 16px 12px; flex: 1; }
+.nav-section { font-size: 9px; font-weight: 600; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; padding: 0 8px; margin: 16px 0 6px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px; font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+  text-decoration: none;
+  margin-bottom: 2px;
+  position: relative;
+}
+.nav-item:hover  { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: rgba(59,130,246,.15); color: var(--accent); }
+.nav-item.active::before {
+  content: '';
+  position: absolute; left: 0; top: 20%; height: 60%;
+  width: 3px; border-radius: 0 2px 2px 0;
+  background: var(--accent);
+}
+.nav-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent2);
+  margin-left: auto;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.nav-icon { width: 18px; text-align: center; opacity: .7; }
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 11px; color: var(--muted);
+}
+.sidebar-footer strong { color: var(--accent2); }
+
+/* ── Main ─────────────────────────────────── */
+.main {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Topbar ───────────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 90;
+  background: rgba(11,17,32,.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.topbar-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.topbar-badge {
+  font-size: 11px; font-weight: 500;
+  background: rgba(6,214,160,.1);
+  color: var(--accent2);
+  border: 1px solid rgba(6,214,160,.25);
+  border-radius: 20px;
+  padding: 3px 10px;
+}
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.topbar-date { font-size: 12px; color: var(--muted); }
+.export-btn {
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px; font-weight: 600;
+  background: var(--accent);
+  color: #fff;
+  border: none; border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.export-btn:hover { opacity: .85; }
+.refresh-btn {
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px; font-weight: 600;
+  background: transparent;
+  color: var(--accent2);
+  border: 1px solid rgba(6,214,160,.35);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: background .15s, opacity .15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.refresh-btn:hover { background: rgba(6,214,160,.08); }
+.refresh-btn.spinning .refresh-icon { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Loading overlay ──────────────────────── */
+#loading-overlay {
+  position: fixed; inset: 0; z-index: 999;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 18px;
+  transition: opacity .4s;
+}
+#loading-overlay.hidden { opacity: 0; pointer-events: none; }
+.loader-ring {
+  width: 48px; height: 48px;
+  border: 3px solid rgba(59,130,246,.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.loader-text { font-size: 13px; color: var(--muted); }
+.loader-sub  { font-size: 11px; color: rgba(107,122,153,.6); margin-top: -10px; }
+
+/* ── Error banner ─────────────────────────── */
+#error-banner {
+  display: none;
+  background: rgba(239,68,68,.1);
+  border: 1px solid rgba(239,68,68,.3);
+  border-radius: 10px;
+  padding: 14px 20px;
+  margin-bottom: 18px;
+  font-size: 12px;
+  color: var(--danger);
+  line-height: 1.6;
+}
+
+/* ── Sync status ──────────────────────────── */
+.sync-status {
+  font-size: 10px;
+  color: var(--muted);
+  display: flex; align-items: center; gap: 5px;
+}
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); }
+
+/* ── Canvas ───────────────────────────────── */
+.canvas { padding: 28px 32px; flex: 1; }
+
+/* ── Section heading ──────────────────────── */
+.section-head {
+  display: flex; align-items: baseline; gap: 10px;
+  margin-bottom: 16px; margin-top: 32px;
+}
+.section-head:first-child { margin-top: 0; }
+.section-head h2 { font-size: 14px; font-weight: 600; color: var(--text); }
+.section-head span { font-size: 11px; color: var(--muted); }
+.section-rule { flex: 1; height: 1px; background: var(--border); margin-left: 8px; }
+
+/* ── KPI row ──────────────────────────────── */
+.kpi-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 32px; }
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 22px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s;
+}
+.kpi-card:hover { border-color: rgba(59,130,246,.3); }
+.kpi-card::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 3px;
+}
+.kpi-card.blue::after   { background: var(--accent); }
+.kpi-card.green::after  { background: var(--accent2); }
+.kpi-card.amber::after  { background: var(--amber); }
+.kpi-card.purple::after { background: #A78BFA; }
+.kpi-label { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+.kpi-value { font-size: 36px; font-weight: 800; color: var(--text); line-height: 1; }
+.kpi-value span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.kpi-delta {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 8px;
+  font-size: 12px; font-weight: 600;
+  padding: 3px 8px; border-radius: 6px;
+}
+.kpi-delta.up   { background: rgba(6,214,160,.1); color: var(--accent2); }
+.kpi-delta.down { background: rgba(239,68,68,.1);  color: var(--danger); }
+.kpi-delta.neu  { background: rgba(107,122,153,.1); color: var(--muted); }
+.kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* ── Chart grid ───────────────────────────── */
+.chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.chart-grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 20px 14px;
+  transition: border-color .2s;
+}
+.chart-card:hover { border-color: rgba(255,255,255,.13); }
+.chart-card-title {
+  font-size: 13px; font-weight: 600; color: var(--text);
+  margin-bottom: 4px;
+}
+.chart-card-sub {
+  font-size: 11px; color: var(--muted);
+  margin-bottom: 14px;
+}
+.plot { width: 100%; }
+
+/* ── Rep table ────────────────────────────── */
+.rep-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 32px;
+}
+.rep-table-header {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.rep-table-header h3 { font-size: 13px; font-weight: 600; }
+.rep-count-badge {
+  font-size: 11px; font-weight: 600;
+  background: rgba(59,130,246,.12);
+  color: var(--accent);
+  border-radius: 20px; padding: 3px 10px;
+}
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  font-size: 10px; font-weight: 600;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .08em;
+  text-align: left; padding: 10px 22px;
+  background: rgba(255,255,255,.03);
+  border-bottom: 1px solid var(--border);
+}
+thead th.num { text-align: right; }
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background .1s;
+}
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: rgba(255,255,255,.03); }
+tbody td { padding: 11px 22px; font-size: 12px; }
+.rank-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 6px;
+  font-size: 11px; font-weight: 700;
+  background: var(--surface2);
+  color: var(--muted);
+}
+.rank-badge.gold   { background: rgba(245,158,11,.15); color: var(--amber); }
+.rank-badge.silver { background: rgba(148,163,184,.12); color: #94A3B8; }
+.rank-badge.bronze { background: rgba(205,127,50,.1);  color: #CD7F32; }
+.td-rep { font-weight: 500; }
+.td-num { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.td-muted { text-align: right; color: var(--muted); font-size: 11px; }
+.share-bar-bg {
+  flex: 1; height: 6px; background: var(--surface2);
+  border-radius: 3px; overflow: hidden;
+  min-width: 60px;
+}
+.share-bar-fill { height: 100%; border-radius: 3px; background: var(--accent); }
+.share-cell { display: flex; align-items: center; gap: 10px; }
+.share-pct { font-size: 11px; color: var(--muted); min-width: 32px; text-align: right; }
+.delta-pill {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 8px; border-radius: 20px;
+  font-size: 10px; font-weight: 600;
+}
+.delta-pill.pos { background: rgba(6,214,160,.1); color: var(--accent2); }
+.delta-pill.neg { background: rgba(239,68,68,.1);  color: var(--danger); }
+.delta-pill.neu { background: rgba(107,122,153,.1); color: var(--muted); }
+
+/* ── Flavor grid bottom ───────────────────── */
+.flavor-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 32px; }
+.flavor-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  transition: border-color .2s, transform .15s;
+}
+.flavor-card:hover { border-color: rgba(59,130,246,.3); transform: translateY(-2px); }
+.flavor-name { font-size: 12px; font-weight: 600; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flavor-units { font-size: 22px; font-weight: 800; color: var(--text); }
+.flavor-units span { font-size: 11px; font-weight: 400; color: var(--muted); }
+.flavor-share-bar { height: 3px; border-radius: 2px; margin-top: 10px; }
+
+/* ── Footer ───────────────────────────────── */
+.footer {
+  padding: 20px 32px;
+  border-top: 1px solid var(--border);
+  font-size: 11px; color: var(--muted);
+  display: flex; justify-content: space-between;
+  align-items: center;
+}
+
+/* ── Responsive ───────────────────────────── */
+@media (max-width: 1100px) {
+  .kpi-row { grid-template-columns: repeat(2,1fr); }
+  .chart-grid-2 { grid-template-columns: 1fr; }
+  .chart-grid-3 { grid-template-columns: 1fr; }
+  .flavor-grid { grid-template-columns: repeat(2,1fr); }
+}
+@media (max-width: 760px) {
+  .sidebar { display: none; }
+  .main { margin-left: 0; }
+  .canvas { padding: 16px; }
+  .topbar { padding: 0 16px; }
+  .kpi-row { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay">
+  <div class="loader-ring"></div>
+  <div class="loader-text">جاري تحميل البيانات من Google Sheets…</div>
+  <div class="loader-sub">يتم الجلب من المصدر الحي</div>
+</div>
+
+<!-- ── Sidebar ── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">
+      <div class="logo-icon">S</div>
+      <div>
+        <div class="logo-text">SalesOps</div>
+        <div class="logo-sub">Performance Suite</div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-section">Analytics</div>
+    <a class="nav-item active" href="#overview">
+      <span class="nav-icon">◈</span> Overview
+      <span class="nav-dot"></span>
+    </a>
+    <a class="nav-item" href="#flavors">
+      <span class="nav-icon">◉</span> Flavors
+    </a>
+    <a class="nav-item" href="#reps">
+      <span class="nav-icon">◎</span> Sales Reps
+    </a>
+    <a class="nav-item" href="#containers">
+      <span class="nav-icon">▣</span> Containers
+    </a>
+    <div class="nav-section">Report</div>
+    <a class="nav-item" href="#detail">
+      <span class="nav-icon">≡</span> Detail Table
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    آخر تحديث<br/>
+    <strong id="sidebar-last-update">—</strong>
+  </div>
+</aside>
+
+<!-- ── Main ── -->
+<div class="main">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Sales Performance Dashboard</div>
+      <div class="topbar-badge" id="live-badge">● جاري التحميل…</div>
+    </div>
+    <div class="topbar-right">
+      <div class="sync-status">
+        <div class="sync-dot"></div>
+        <span id="last-sync-label">—</span>
+      </div>
+      <button class="refresh-btn" id="refresh-btn" onclick="loadData()">
+        <span class="refresh-icon" style="display:inline-block;">↻</span> تحديث
+      </button>
+      <button class="export-btn" onclick="window.print()">Export PDF</button>
+    </div>
+  </header>
+
+  <!-- Canvas -->
+  <main class="canvas">
+
+    <!-- Error banner -->
+    <div id="error-banner"></div>
+
+    <!-- KPIs -->
+    <div id="overview" class="section-head">
+      <h2>Overview</h2>
+      <span id="overview-sub">يتم التحميل…</span>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-card blue">
+        <div class="kpi-label">Total units sold</div>
+        <div class="kpi-value"><span id="kpi-total">—</span><span>units</span></div>
+        <div class="kpi-delta up" id="kpi-total-delta">—</div>
+        <div class="kpi-sub">Current + previous periods</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">Current period</div>
+        <div class="kpi-value"><span id="kpi-current">—</span><span>units</span></div>
+        <div class="kpi-delta up" id="kpi-current-delta">—</div>
+        <div class="kpi-sub" id="kpi-current-sub">vs baseline</div>
+      </div>
+      <div class="kpi-card amber">
+        <div class="kpi-label">Previous period</div>
+        <div class="kpi-value"><span id="kpi-prev">—</span><span>units</span></div>
+        <div class="kpi-delta neu">→ reference</div>
+        <div class="kpi-sub">Comparison baseline</div>
+      </div>
+      <div class="kpi-card purple">
+        <div class="kpi-label">Top sales rep</div>
+        <div class="kpi-value" style="font-size:26px;" id="kpi-top-rep">—</div>
+        <div class="kpi-delta up" id="kpi-top-rep-units">—</div>
+        <div class="kpi-sub" id="kpi-top-rep-share">—</div>
+      </div>
+    </div>
+
+    <!-- Charts row 1: flavor bar + donut -->
+    <div id="flavors" class="section-head">
+      <h2>Flavor performance</h2>
+      <span>Ranked by total units sold</span>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="chart-grid-3" style="grid-template-columns:3fr 2fr;">
+      <div class="chart-card">
+        <div class="chart-card-title">Top flavors by volume</div>
+        <div class="chart-card-sub">Units sold across all containers and representatives</div>
+        <div id="chart-flavors" class="plot" style="height:320px;"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Flavor share</div>
+        <div class="chart-card-sub">Percentage of total units</div>
+        <div id="chart-flavor-donut" class="plot" style="height:320px;"></div>
+      </div>
+    </div>
+
+    <!-- Flavor mini-cards -->
+    <div class="flavor-grid" id="flavor-cards"></div>
+
+    <!-- Container chart -->
+    <div id="containers" class="section-head">
+      <h2>Container mix</h2>
+      <span>Volume distribution by packaging type</span>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <div class="chart-card-title">Units sold by container</div>
+        <div class="chart-card-sub">Horizontal breakdown showing absolute volume</div>
+        <div id="chart-containers" class="plot" style="height:360px;"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Container share — treemap</div>
+        <div class="chart-card-sub">Proportional area = share of total volume</div>
+        <div id="chart-treemap" class="plot" style="height:360px;"></div>
+      </div>
+    </div>
+
+    <!-- Reps section -->
+    <div id="reps" class="section-head">
+      <h2>Sales representatives</h2>
+      <span id="reps-sub">يتم التحميل…</span>
+      <div class="section-rule"></div>
+    </div>
+
+    <div class="chart-grid-2" style="margin-bottom:16px;">
+      <div class="chart-card">
+        <div class="chart-card-title">Rep volume comparison</div>
+        <div class="chart-card-sub">Units sold per representative</div>
+        <div id="chart-reps-bar" class="plot" style="height:320px;"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Rep share — radial</div>
+        <div class="chart-card-sub">Proportional contribution to total</div>
+        <div id="chart-reps-pie" class="plot" style="height:320px;"></div>
+      </div>
+    </div>
+
+    <!-- Rep table -->
+    <div id="detail" class="rep-table-wrap">
+      <div class="rep-table-header">
+        <h3>Representative detail</h3>
+        <span class="rep-count-badge" id="rep-count-badge">— reps</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px;">#</th>
+            <th>Representative</th>
+            <th class="num">Units sold</th>
+            <th class="num" style="min-width:160px;">Share of total</th>
+            <th class="num">vs avg</th>
+          </tr>
+        </thead>
+        <tbody id="rep-tbody"></tbody>
+      </table>
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <span>SalesOps Dashboard · PepsiCo Distribution · <span id="footer-date">—</span></span>
+    <span id="footer-stats">Data source: Google Sheets (live)</span>
+  </footer>
+</div>
+
+<script>
+// ────────────────────────────────────────────────────────────────────────
+// CONFIG — رابط Google Sheets المنشور بصيغة CSV
+// ────────────────────────────────────────────────────────────────────────
+const SHEET_URL = "hhttps://docs.google.com/spreadsheets/d/e/2PACX-1vQZ512SL7h6oi9iddvpeF1m0dymjoEU5BwK4V13SPGBcpPruugb2kRdwEULch25RGv_K-At9KuO0KuR/pubhtml?gid=1199979588&single=true";
+
+// تحديث تلقائي كل 5 دقائق (300000 ms)
+const AUTO_REFRESH_MS = 300000;
+
+// ── الألوان ───────────────────────────────────────────────────────────
+const BLUE   = "#3B82F6";
+const GREEN  = "#06D6A0";
+const AMBER  = "#F59E0B";
+const PURPLE = "#A78BFA";
+const CORAL  = "#F87171";
+const TEAL   = "#22D3EE";
+const TEXT   = "#F0F4FF";
+const MUTED  = "#6B7A99";
+const SURFACE2 = "#1A2540";
+const BG     = "#0B1120";
+const PALETTE = [BLUE, GREEN, AMBER, PURPLE, CORAL, TEAL,
+  "#818CF8","#34D399","#FB923C","#E879F9","#38BDF8","#A3E635"];
+
+const PLOTLY_COMMON = {
+  paper_bgcolor: "rgba(0,0,0,0)",
+  plot_bgcolor:  "rgba(0,0,0,0)",
+  font: { family: "Poppins, sans-serif", color: MUTED, size: 11 },
+  margin: { t: 8, b: 40, l: 10, r: 10 },
+  colorway: PALETTE
+};
+
+function fmt(n) { return Number(n).toLocaleString("en-US"); }
+
+// ────────────────────────────────────────────────────────────────────────
+// CSV PARSER
+// ────────────────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+  return lines.slice(1).map(line => {
+    // handle quoted fields
+    const cols = [];
+    let cur = "", inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') { inQ = !inQ; }
+      else if (c === ',' && !inQ) { cols.push(cur.trim()); cur = ""; }
+      else { cur += c; }
+    }
+    cols.push(cur.trim());
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = cols[i] !== undefined ? cols[i] : ""; });
+    return obj;
+  });
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// PARSE SHEET ROWS → DATA структуры
+// ────────────────────────────────────────────────────────────────────────
+function buildData(rows) {
+  // حذف الصفوف الفارغة
+  rows = rows.filter(r => Object.values(r).some(v => v !== ""));
+
+  // نكتشف أعمدة الورقة
+  const keys = Object.keys(rows[0] || {});
+  console.log("Sheet columns:", keys);
+
+  // ─── نحاول تفسير الهيكل ───
+  // الهيكل المتوقع بناءً على الداشبورد: النكهة، الحاوية، المندوب، الكمية
+  // نبحث عن أعمدة تحتوي أرقاماً وأسماء
+
+  const flavorsMap = {};
+  const containersMap = {};
+  const repsMap = {};
+
+  rows.forEach(row => {
+    // نبحث عن قيم رقمية في الصف
+    const numericCols = keys.filter(k => {
+      const v = row[k];
+      return v && !isNaN(v.replace(/,/g, "")) && Number(v.replace(/,/g, "")) > 0;
+    });
+
+    if (numericCols.length === 0) return;
+
+    // نأخذ القيمة الرقمية الأكبر كالكمية
+    let qty = 0;
+    let qtycol = "";
+    numericCols.forEach(k => {
+      const v = Number(row[k].replace(/,/g, ""));
+      if (v > qty) { qty = v; qtycol = k; }
+    });
+
+    if (qty === 0) return;
+
+    // الأعمدة النصية = وصفية
+    const textCols = keys.filter(k => k !== qtycol && isNaN((row[k]||"").replace(/,/g,"")));
+
+    // تصنيف: إذا كان هناك 3 أعمدة نصية → نكهة، حاوية، مندوب
+    // وإلا نحاول التخمين من اسم العمود
+    textCols.forEach(col => {
+      const val = (row[col] || "").trim();
+      if (!val) return;
+      const lc = col.toLowerCase();
+      if (lc.includes("flavor") || lc.includes("product") || lc.includes("item") ||
+          lc.includes("نكهة") || lc.includes("منتج") || lc.includes("صنف")) {
+        flavorsMap[val] = (flavorsMap[val] || 0) + qty;
+      } else if (lc.includes("container") || lc.includes("pack") || lc.includes("size") ||
+                 lc.includes("حاوية") || lc.includes("عبوة")) {
+        containersMap[val] = (containersMap[val] || 0) + qty;
+      } else if (lc.includes("rep") || lc.includes("sales") || lc.includes("agent") ||
+                 lc.includes("مندوب") || lc.includes("موزع")) {
+        repsMap[val] = (repsMap[val] || 0) + qty;
+      }
+    });
+  });
+
+  // إذا لم تُكتشف بنية واضحة، نحاول منطق بديل: 
+  // عمود 1 = وصف، عمود 2 = كمية
+  const hasFlavors = Object.keys(flavorsMap).length > 0;
+  const hasContainers = Object.keys(containersMap).length > 0;
+  const hasReps = Object.keys(repsMap).length > 0;
+
+  if (!hasFlavors && !hasContainers && !hasReps) {
+    // fallback: عمود أول = اسم، عمود آخر رقمي = قيمة
+    rows.forEach(row => {
+      const firstKey = keys[0];
+      const name = (row[firstKey] || "").trim();
+      if (!name) return;
+      const numericCols = keys.slice(1).filter(k => {
+        const v = (row[k] || "").replace(/,/g,"");
+        return !isNaN(v) && Number(v) > 0;
+      });
+      if (numericCols.length === 0) return;
+      const lastNumKey = numericCols[numericCols.length - 1];
+      const qty = Number(row[lastNumKey].replace(/,/g,""));
+      flavorsMap[name] = (flavorsMap[name] || 0) + qty;
+    });
+  }
+
+  const toSorted = (map) =>
+    Object.entries(map)
+      .map(([k,v]) => [k, v])
+      .sort((a,b) => b[1]-a[1]);
+
+  return {
+    flavors:    toSorted(flavorsMap),
+    containers: toSorted(containersMap),
+    reps:       toSorted(hasReps ? repsMap : {}),
+    rawRows:    rows,
+    rawKeys:    keys
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// RENDER DASHBOARD
+// ────────────────────────────────────────────────────────────────────────
+function renderDashboard(DATA) {
+  const allVals = [
+    ...DATA.flavors.map(d=>d[1]),
+    ...DATA.containers.map(d=>d[1]),
+    ...DATA.reps.map(d=>d[1])
+  ];
+  // GRAND_TOTAL = مجموع النكهات إن وُجدت، وإلا الحاويات، وإلا المندوبين
+  let GRAND_TOTAL = 0;
+  if (DATA.flavors.length)    GRAND_TOTAL = DATA.flavors.reduce((s,d)=>s+d[1],0);
+  else if (DATA.containers.length) GRAND_TOTAL = DATA.containers.reduce((s,d)=>s+d[1],0);
+  else if (DATA.reps.length)  GRAND_TOTAL = DATA.reps.reduce((s,d)=>s+d[1],0);
+
+  // ── KPIs ─────────────────────────────────────────────────────────────
+  const repCount = DATA.reps.length;
+  const topRep   = DATA.reps[0];
+  const repTotal = DATA.reps.reduce((s,d)=>s+d[1],0);
+
+  document.getElementById("kpi-total").textContent = fmt(GRAND_TOTAL);
+  document.getElementById("kpi-current").textContent = fmt(repTotal || GRAND_TOTAL);
+  document.getElementById("kpi-prev").textContent = "—";
+  document.getElementById("kpi-current-sub").textContent = repTotal ? `مجموع المندوبين` : "إجمالي البيانات";
+
+  if (topRep) {
+    document.getElementById("kpi-top-rep").textContent = topRep[0];
+    document.getElementById("kpi-top-rep-units").textContent = fmt(topRep[1]) + " units";
+    document.getElementById("kpi-top-rep-share").textContent =
+      (topRep[1]/GRAND_TOTAL*100).toFixed(1) + "% of total volume";
+  }
+
+  document.getElementById("overview-sub").textContent =
+    `${DATA.containers.length || "—"} containers · ${DATA.flavors.length || "—"} flavors · ${repCount} sales representatives`;
+  document.getElementById("reps-sub").textContent = `${repCount} reps · current period performance`;
+  document.getElementById("rep-count-badge").textContent = repCount + " reps";
+
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("ar-IQ") + " " + now.toLocaleTimeString("ar-IQ", {hour:"2-digit",minute:"2-digit"});
+  document.getElementById("sidebar-last-update").textContent = dateStr;
+  document.getElementById("last-sync-label").textContent = "آخر تحديث: " + now.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  document.getElementById("footer-date").textContent = "Report updated " + now.toLocaleDateString("en-GB");
+  document.getElementById("footer-stats").textContent =
+    `Data source: Google Sheets (live) · ${fmt(GRAND_TOTAL)} total units · ${repCount} representatives`;
+  document.getElementById("live-badge").textContent = "● Live — Google Sheets";
+  document.title = "Sales Dashboard — Live";
+
+  // ── Chart 1: Flavors horizontal bar ────────────────────────────────
+  if (DATA.flavors.length) {
+    const sorted = [...DATA.flavors].sort((a,b)=>a[1]-b[1]);
+    Plotly.react("chart-flavors", [{
+      type: "bar", orientation: "h",
+      x: sorted.map(d=>d[1]), y: sorted.map(d=>d[0]),
+      marker: { color: sorted.map((_,i)=>PALETTE[i%PALETTE.length]), opacity: 0.9 },
+      text: sorted.map(d=>`  ${fmt(d[1])}`),
+      textposition: "outside",
+      textfont: { color: TEXT, size: 11, family: "Poppins" },
+      hovertemplate: "<b>%{y}</b><br>%{x:,} units<extra></extra>"
+    }], {
+      ...PLOTLY_COMMON,
+      margin: { t: 8, b: 32, l: 100, r: 70 },
+      xaxis: { gridcolor:"rgba(255,255,255,0.05)", tickfont:{size:10,color:MUTED}, tickformat:",", zeroline:false },
+      yaxis: { tickfont:{size:11,color:TEXT}, ticklen:0 },
+      bargap: 0.32
+    }, { responsive:true, displayModeBar:false });
+  }
+
+  // ── Chart 2: Flavor donut ──────────────────────────────────────────
+  if (DATA.flavors.length) {
+    const top6 = DATA.flavors.slice(0,6);
+    const otherVal = DATA.flavors.slice(6).reduce((s,d)=>s+d[1],0);
+    const labels = [...top6.map(d=>d[0]), ...(otherVal>0?["Others"]:[])];
+    const vals   = [...top6.map(d=>d[1]), ...(otherVal>0?[otherVal]:[])];
+    Plotly.react("chart-flavor-donut", [{
+      type:"pie", labels, values:vals, hole:0.58,
+      marker: { colors:PALETTE, line:{color:BG,width:2} },
+      textinfo:"percent",
+      textfont:{size:11,color:TEXT,family:"Poppins"},
+      hovertemplate:"<b>%{label}</b><br>%{value:,} units<br>%{percent}<extra></extra>",
+      sort:false
+    }], {
+      ...PLOTLY_COMMON,
+      margin:{t:8,b:8,l:8,r:8},
+      legend:{font:{size:10,color:MUTED,family:"Poppins"},bgcolor:"rgba(0,0,0,0)",orientation:"v",x:1.02,y:0.5,xanchor:"left"},
+      annotations:[{
+        text:`<b style="font-size:18px">${fmt(GRAND_TOTAL)}</b><br><span style="font-size:10px">total units</span>`,
+        showarrow:false, x:0.5, y:0.5, xanchor:"center", yanchor:"middle",
+        font:{color:TEXT,size:13,family:"Poppins"}
+      }]
+    }, { responsive:true, displayModeBar:false });
+  }
+
+  // ── Chart 3: Containers bar ────────────────────────────────────────
+  if (DATA.containers.length) {
+    const sortedC = [...DATA.containers].sort((a,b)=>a[1]-b[1]);
+    Plotly.react("chart-containers", [{
+      type:"bar", orientation:"h",
+      x:sortedC.map(d=>d[1]), y:sortedC.map(d=>d[0]),
+      marker:{color:sortedC.map((_,i)=>PALETTE[i%PALETTE.length]),opacity:0.88},
+      text:sortedC.map(d=>`  ${fmt(d[1])}`),
+      textposition:"outside",
+      textfont:{color:TEXT,size:10,family:"Poppins"},
+      hovertemplate:"<b>%{y}</b><br>%{x:,} units<extra></extra>"
+    }], {
+      ...PLOTLY_COMMON,
+      margin:{t:8,b:32,l:130,r:70},
+      xaxis:{gridcolor:"rgba(255,255,255,0.05)",tickfont:{size:10,color:MUTED},tickformat:",",zeroline:false},
+      yaxis:{tickfont:{size:10,color:TEXT},ticklen:0},
+      bargap:0.28
+    }, { responsive:true, displayModeBar:false });
+  }
+
+  // ── Chart 4: Container treemap ─────────────────────────────────────
+  if (DATA.containers.length) {
+    const filtered = DATA.containers.filter(d=>d[1]>0);
+    Plotly.react("chart-treemap", [{
+      type:"treemap",
+      labels:filtered.map(d=>d[0]),
+      parents:filtered.map(()=>""),
+      values:filtered.map(d=>d[1]),
+      marker:{colors:PALETTE,line:{color:BG,width:2}},
+      textfont:{family:"Poppins",size:11},
+      hovertemplate:"<b>%{label}</b><br>%{value:,} units<br>%{percentRoot:.1%}<extra></extra>"
+    }], { ...PLOTLY_COMMON, margin:{t:8,b:8,l:8,r:8} }, { responsive:true, displayModeBar:false });
+  }
+
+  // ── Chart 5: Reps bar ──────────────────────────────────────────────
+  if (DATA.reps.length) {
+    const sortedR = [...DATA.reps].sort((a,b)=>b[1]-a[1]);
+    Plotly.react("chart-reps-bar", [{
+      type:"bar",
+      x:sortedR.map(d=>d[0]), y:sortedR.map(d=>d[1]),
+      marker:{color:sortedR.map((_,i)=>PALETTE[i%PALETTE.length]),opacity:0.9},
+      text:sortedR.map(d=>fmt(d[1])),
+      textposition:"outside",
+      textfont:{color:TEXT,size:10,family:"Poppins"},
+      hovertemplate:"<b>%{x}</b><br>%{y:,} units<extra></extra>"
+    }], {
+      ...PLOTLY_COMMON,
+      margin:{t:30,b:50,l:50,r:20},
+      xaxis:{tickfont:{size:11,color:TEXT},ticklen:0},
+      yaxis:{gridcolor:"rgba(255,255,255,0.05)",tickfont:{size:10,color:MUTED},tickformat:",",zeroline:false},
+      bargap:0.3
+    }, { responsive:true, displayModeBar:false });
+  }
+
+  // ── Chart 6: Reps pie ──────────────────────────────────────────────
+  if (DATA.reps.length) {
+    Plotly.react("chart-reps-pie", [{
+      type:"pie",
+      labels:DATA.reps.map(d=>d[0]),
+      values:DATA.reps.map(d=>d[1]),
+      hole:0.45,
+      marker:{colors:PALETTE,line:{color:BG,width:2}},
+      textinfo:"percent",
+      textfont:{size:10,color:TEXT,family:"Poppins"},
+      hovertemplate:"<b>%{label}</b><br>%{value:,} units<br>%{percent}<extra></extra>",
+      sort:false
+    }], {
+      ...PLOTLY_COMMON,
+      margin:{t:8,b:8,l:8,r:8},
+      legend:{font:{size:10,color:MUTED,family:"Poppins"},bgcolor:"rgba(0,0,0,0)",orientation:"v",x:1.02,y:0.5,xanchor:"left"}
+    }, { responsive:true, displayModeBar:false });
+  }
+
+  // ── Flavor mini-cards ──────────────────────────────────────────────
+  const max = DATA.flavors[0] ? DATA.flavors[0][1] : 1;
+  const flavorColors = [BLUE,GREEN,AMBER,PURPLE,CORAL,TEAL,"#818CF8","#34D399","#FB923C","#E879F9","#38BDF8","#A3E635"];
+  const container = document.getElementById("flavor-cards");
+  container.innerHTML = "";
+  DATA.flavors.forEach(([name, val], i) => {
+    const pct = (val / GRAND_TOTAL * 100).toFixed(1);
+    const barW = Math.round(val / max * 100);
+    const col = flavorColors[i % flavorColors.length];
+    container.innerHTML += `
+      <div class="flavor-card">
+        <div class="flavor-name" title="${name}">${name}</div>
+        <div class="flavor-units">${fmt(val)}<span> units</span></div>
+        <div style="font-size:10px;color:${MUTED};margin-top:3px;">${pct}% of total</div>
+        <div class="flavor-share-bar" style="background:${col};width:${barW}%;"></div>
+      </div>`;
+  });
+
+  // ── Rep table ──────────────────────────────────────────────────────
+  const sortedReps = [...DATA.reps].sort((a,b)=>b[1]-a[1]);
+  const avg = sortedReps.length ? sortedReps.reduce((s,d)=>s+d[1],0)/sortedReps.length : 0;
+  const tbody = document.getElementById("rep-tbody");
+  tbody.innerHTML = "";
+  sortedReps.forEach(([name, val], i) => {
+    const share  = (val / GRAND_TOTAL * 100).toFixed(1);
+    const barW   = sortedReps[0][1] ? Math.round(val / sortedReps[0][1] * 100) : 0;
+    const vsAvg  = avg ? ((val - avg) / avg * 100).toFixed(1) : "0";
+    const rankClass  = i===0?"gold":i===1?"silver":i===2?"bronze":"";
+    const deltaClass = vsAvg>0?"pos":vsAvg<0?"neg":"neu";
+    const deltaArrow = vsAvg>0?"↑":vsAvg<0?"↓":"→";
+    tbody.innerHTML += `
+      <tr>
+        <td><span class="rank-badge ${rankClass}">${i+1}</span></td>
+        <td class="td-rep">${name}</td>
+        <td class="td-num">${fmt(val)}</td>
+        <td>
+          <div class="share-cell">
+            <div class="share-bar-bg"><div class="share-bar-fill" style="width:${barW}%"></div></div>
+            <span class="share-pct">${share}%</span>
+          </div>
+        </td>
+        <td class="td-num">
+          <span class="delta-pill ${deltaClass}">${deltaArrow} ${Math.abs(vsAvg)}%</span>
+        </td>
+      </tr>`;
+  });
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// MAIN LOAD FUNCTION
+// ────────────────────────────────────────────────────────────────────────
+async function loadData() {
+  const btn = document.getElementById("refresh-btn");
+  btn.classList.add("spinning");
+  document.getElementById("error-banner").style.display = "none";
+
+  try {
+    // نضيف timestamp لتفادي الكاش
+    const url = SHEET_URL + "&cachebust=" + Date.now();
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+    const text = await resp.text();
+
+    if (!text || text.trim().length < 10) {
+      throw new Error("الملف فارغ أو لا يحتوي بيانات.");
+    }
+
+    const rows = parseCSV(text);
+    if (rows.length === 0) throw new Error("لم يتم العثور على صفوف في الملف.");
+
+    const DATA = buildData(rows);
+
+    // تحقق من وجود بيانات
+    const total = DATA.flavors.length + DATA.containers.length + DATA.reps.length;
+    if (total === 0) {
+      throw new Error(
+        `تم تحميل ${rows.length} صف لكن لم يُكتشف هيكل بيانات واضح.\n` +
+        `الأعمدة الموجودة: ${DATA.rawKeys.join(", ")}\n` +
+        `تأكد من أن الورقة تحتوي أعمدة مسماة بـ Flavor/Product أو Container أو Rep/Agent.`
+      );
+    }
+
+    renderDashboard(DATA);
+
+    // إخفاء شاشة التحميل
+    const overlay = document.getElementById("loading-overlay");
+    overlay.classList.add("hidden");
+    setTimeout(() => overlay.style.display = "none", 500);
+
+  } catch (err) {
+    console.error("Load error:", err);
+    const banner = document.getElementById("error-banner");
+    banner.style.display = "block";
+    banner.innerHTML = `
+      <strong>⚠ تعذّر تحميل البيانات من Google Sheets</strong><br>
+      ${err.message}<br><br>
+      <small>
+        تأكد من أن الملف منشور للعموم عبر:<br>
+        File → Share → Publish to web → اختر الورقة الصحيحة → CSV → Publish<br>
+        <a href="https://docs.google.com/spreadsheets/d/1yPH4i1pvOfR6fcJDyceTKZgNI22uSTXN7DjaQmH5NRw/edit" target="_blank" style="color:var(--accent);">فتح ملف Google Sheets</a>
+      </small>`;
+
+    const overlay = document.getElementById("loading-overlay");
+    overlay.classList.add("hidden");
+    setTimeout(() => overlay.style.display = "none", 500);
+  } finally {
+    btn.classList.remove("spinning");
+  }
+}
+
+// ── Active nav on scroll ───────────────────────────────────────────────
+(function() {
+  const sections = ["overview","flavors","containers","reps","detail"];
+  const links = document.querySelectorAll(".nav-item");
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const id = e.target.id;
+        links.forEach(l => {
+          l.classList.toggle("active", l.getAttribute("href") === "#" + id);
+        });
+      }
+    });
+  }, { threshold: 0.3 });
+  sections.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) obs.observe(el);
+  });
+})();
+
+// ── التشغيل الأول + التحديث التلقائي ──────────────────────────────────
+loadData();
+setInterval(loadData, AUTO_REFRESH_MS);
+</script>
+</body>
+</html>
+HTMLEOF
+echo "Done"
+Output
+
+Input validation errors occurred:
+description: Field required
